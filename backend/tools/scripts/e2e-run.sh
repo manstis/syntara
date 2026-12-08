@@ -15,10 +15,14 @@ COMPOSE_CMD="${COMPOSE_CMD:-uv run podman-compose -p syntara -f podman-compose.y
 MAKE="${MAKE:-make}"
 PYTEST_ARGS=("$@")
 
-# Execution Plane mode (make test-e2e-ep, or E2E_EP=1): start the EP services
-# from this compose, register a local kind cluster as their dispatch target,
-# and activate the EP-backed e2e tests (EP_API_URL et al.).
-E2E_EP="${E2E_EP:-0}"
+# Live Execution Plane mode (make test-e2e-live-ep, or E2E_LIVE_EP=1): start the
+# EP services from this compose, register a local kind cluster as their dispatch
+# target, and activate the EP-backed e2e tests (EP_API_URL et al.).
+#
+# This is not an "is the EP deployed" switch — the operator always deploys it.
+# It is "there is a live EP this suite can dispatch to", which needs an EP image
+# and a kind cluster. Without it, the EP-backed tests in tests/e2e skip.
+E2E_LIVE_EP="${E2E_LIVE_EP:-0}"
 EP_IMAGE="${EP_IMAGE:-localhost/execution-plane:latest}"
 EP_REPOSITORY="${EP_REPOSITORY:-../../syntara-execution-plane}"
 EP_API_PORT="${EP_API_PORT:-8001}"
@@ -33,7 +37,7 @@ EP_JWT_ISSUER="${EP_JWT_ISSUER:-https://0.0.0.0:8000}"
 # profile: enabling the profile starts exactly the service set the EP e2e
 # needs (db-init, migrate, api, worker) without enumerating them here.
 EP_PROFILES=()
-if [[ "${E2E_EP}" == "1" ]]; then
+if [[ "${E2E_LIVE_EP}" == "1" ]]; then
     EP_PROFILES=(--profile execution-plane)
     # podman-compose does not honor "${EP_API_PORT:-8001}" defaults in port
     # mappings (it falls back to the container port); export the variable so the
@@ -240,7 +244,7 @@ echo "✅ API server is ready"
 echo "🔧 Setting admin password..."
 uv run python tools/set_admin_password.py < .secrets/admin-password
 
-if [[ "${E2E_EP}" == "1" ]]; then
+if [[ "${E2E_LIVE_EP}" == "1" ]]; then
     # The EP registration tool drives a local kind cluster and needs kind/kubectl
     # on PATH. Fall back to the usual local spots (~/aap-dev/bin, or an aap-dev
     # checkout next to this repository).
@@ -318,8 +322,8 @@ curl -sf --cacert .secrets/certs/ca.pem -X PATCH "$API/settings/metrics.perf_tes
 SEGMENT_SERVER_URL="http://localhost:9999" \
 APP_BASE_URL="${APP_BASE_URL:-https://localhost:8000}" \
 APP_ADMIN_PASSWORD_PATH=.secrets/admin-password \
-EP_API_URL="${EP_API_URL:-$([[ "${E2E_EP}" == "1" ]] && echo "https://localhost:${EP_API_PORT}")}" \
-EP_API_CA_FILE="${EP_API_CA_FILE:-$([[ "${E2E_EP}" == "1" ]] && echo ".secrets/certs/ca.pem")}" \
-EP_AO_JWT_PRIVATE_KEY_FILE="${EP_AO_JWT_PRIVATE_KEY_FILE:-$([[ "${E2E_EP}" == "1" ]] && echo ".secrets/jwt-primary.pem")}" \
+EP_API_URL="${EP_API_URL:-$([[ "${E2E_LIVE_EP}" == "1" ]] && echo "https://localhost:${EP_API_PORT}")}" \
+EP_API_CA_FILE="${EP_API_CA_FILE:-$([[ "${E2E_LIVE_EP}" == "1" ]] && echo ".secrets/certs/ca.pem")}" \
+EP_AO_JWT_PRIVATE_KEY_FILE="${EP_AO_JWT_PRIVATE_KEY_FILE:-$([[ "${E2E_LIVE_EP}" == "1" ]] && echo ".secrets/jwt-primary.pem")}" \
 EP_AO_JWT_ISSUER="${EP_JWT_ISSUER}" \
 uv run pytest "${PYTEST_ARGS[@]}"

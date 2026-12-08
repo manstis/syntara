@@ -47,9 +47,15 @@ EP's service-token scopes are independent of these user-facing permissions.
 The facade integration suite uses the existing PostgreSQL/Rego fixtures and
 mocks only EP HTTP responses. The live role-grant/revocation case is
 `tests/e2e/authz/test_execution_plane_permissions.py`; run it with
-`make -C backend test-e2e-ep E2E_TARGET=authz/test_execution_plane_permissions.py`.
+`make -C backend test-e2e-live-ep E2E_TARGET=authz/test_execution_plane_permissions.py`.
 Against an existing deployment, set `APP_BASE_URL` and `EP_API_URL` and use
 `test-e2e` with the same target. The deployment must have an execution target.
+
+`test-e2e-live-ep` is about the *test run*, not the product: the operator always
+deploys the Execution Plane, but the EP-backed e2e tests skip unless `EP_API_URL`
+is set, and that target is what brings up a local EP (compose services plus a
+kind cluster registered as a dispatch target). It needs `kind` and the
+`syntara-execution-plane` checkout next to this repository.
 
 ### Target payloads
 
